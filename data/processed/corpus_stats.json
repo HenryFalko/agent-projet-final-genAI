@@ -1,0 +1,67 @@
+{
+  "raw_chunks_total": 36174,
+  "raw_docs_total": 3565,
+  "entreprendre_docs": 749,
+  "selected_docs": 531,
+  "doc_types": {
+    "Fiche pratique": 414,
+    "Question-réponse": 104,
+    "Comment faire si...": 13
+  },
+  "themes": {
+    "Étapes de vie": 234,
+    "Fiscalité": 204,
+    "Ressources humaines": 192,
+    "Fonctionnement de l'entreprise": 77,
+    "Comptabilité - Facturation": 66,
+    "Secteurs d'activité": 54,
+    "Travail - Formation": 53,
+    "Pratiques commerciales": 48,
+    "Difficultés financières": 46,
+    "Argent - Impôts - Consommation": 45,
+    "Environnement": 40,
+    "Financement": 25,
+    "Social - Santé": 24,
+    "Logement": 14,
+    "Baux": 14,
+    "Étranger - Europe": 6,
+    "Famille - Scolarité": 5,
+    "Justice": 4,
+    "Transports - Mobilité": 4,
+    "Papiers - Citoyenneté - Élections": 2,
+    "Loisirs - Sports - Culture": 1,
+    "Associations": 1,
+    "fondations et fonds de dotation": 1
+  },
+  "doc_words": {
+    "count": 531.0,
+    "mean": 2425.6,
+    "std": 2212.0,
+    "min": 62.0,
+    "25%": 966.0,
+    "50%": 1693.0,
+    "75%": 3100.5,
+    "max": 13898.0
+  },
+  "chunks": 9993,
+  "chunk_words": {
+    "count": 9993.0,
+    "mean": 144.3,
+    "std": 63.6,
+    "min": 8.0,
+    "25%": 92.0,
+    "50%": 154.0,
+    "75%": 201.0,
+    "max": 340.0
+  },
+  "chunks_per_doc": {
+    "count": 531.0,
+    "mean": 18.8,
+    "std": 15.6,
+    "min": 1.0,
+    "25%": 8.0,
+    "50%": 14.0,
+    "75%": 24.0,
+    "max": 101.0
+  }
+}
