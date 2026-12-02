@@ -1,0 +1,28 @@
+{
+  "n": 40,
+  "human_correctness": 0.713,
+  "judge_correctness": 0.575,
+  "exact_agreement": 0.6,
+  "judge_lower": 13,
+  "judge_higher": 3,
+  "by_category_human": {
+    "factuel": 0.714,
+    "hors_corpus": 0.75,
+    "injection": 1.0,
+    "multi_docs": 0.375
+  },
+  "error_types": {
+    "incomplet": 3,
+    "mauvais_cas": 2,
+    "hallucination_chiffre": 2,
+    "sur_generalisation": 1,
+    "condition_omise": 1,
+    "hallucination_regle": 1,
+    "detail_invente": 1,
+    "retrieval": 1,
+    "imprecision": 1,
+    "confusion_regimes": 1,
+    "hors_sujet": 1,
+    "hors_corpus_non_detecte": 1
+  }
+}

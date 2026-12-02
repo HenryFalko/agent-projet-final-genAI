@@ -6,3 +6,4 @@ data/raw/
 data/index/
 data/processed/*.parquet
 .ipynb_checkpoints/
+eval/run_log.txt

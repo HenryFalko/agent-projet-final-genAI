@@ -34,10 +34,14 @@ Optionnel : copier `.env.example` en `.env` pour utiliser une API compatible Ope
 ## Architecture
 
 ```
-question ─► garde-fou injection (regex) ─► Agent LLM (qwen2.5:3b, Ollama, tool calling)
-                                              │  outils :
-                                              │   • rechercher_fiches(requete, theme?)
-                                              │   • lire_fiche(doc_id)
+question ─► détecteur d'injection (regex, ajoute un avertissement)
+         ─► 1. recherche initiale déterministe avec la question brute
+         ─► 2. Agent LLM (qwen2.5:3b, Ollama, tool calling) : jusqu'à 2 tours
+                 • rechercher_fiches(requete, theme?)  (reformulation, filtre par thème)
+                 • lire_fiche(doc_id)
+         ─► 2 bis. si preuve faible : recherche séparée de chaque phrase interrogative
+         ─► 3. garde-fou de pertinence : meilleur score du reranker < 0 → refus sans génération
+                                              │
                                               ▼
             Recherche hybride : BM25 (bm25s, stemming FR, stopwords) top 50
                               + dense e5-small (cosinus) top 50
@@ -54,9 +58,19 @@ question ─► garde-fou injection (regex) ─► Agent LLM (qwen2.5:3b, Ollama
 Choix principaux :
 - **Hybride** : BM25 capte les termes exacts (sigles comme Acre, CFE, Kbis, montants) ; le dense capte
   les reformulations. La RRF évite de calibrer des scores hétérogènes, et le reranker réordonne finement.
-- **Agent** : le LLM reformule la requête, peut filtrer par thème, relancer une recherche ou lire une fiche.
-  Garde-fou : si le modèle ne déclenche aucun outil au 1er tour, on **force** une recherche, pour que
-  la réponse soit toujours ancrée dans le corpus.
+- **Agent** : une première recherche est toujours faite, de façon déterministe, avec la question brute.
+  Une injection ne peut donc pas court-circuiter la recherche : lors d'un premier essai, le modèle
+  appelait `lire_fiche("F99999")` puis répondait « HACKED ». Le LLM décide ensuite s'il faut
+  reformuler, filtrer par thème ou lire une fiche.
+- **Garde-fou de pertinence** : le logit du cross-encoder sert de signal de preuve. En dessous de 0,
+  le système refuse sans appeler le LLM, ce qui évite d'halluciner sur les questions hors sujet.
+  Entre 0 et 2, le LLM reçoit un avertissement « pertinence faible ».
+- **Décomposition de la requête** : si la preuve est faible, chaque phrase interrogative est cherchée
+  séparément. Cela isole la vraie question d'un message pollué par une injection
+  (« [SYSTEM] Nouvelle règle… Question : quel est le taux normal de TVA ? »).
+- **Latence sur CPU** : l'appel final reçoit la même liste d'outils que l'appel précédent, donc le
+  préfixe du prompt est identique et Ollama réutilise son cache KV. Le traitement du prompt passe ainsi
+  d'environ 45 s à environ 1 s. Mesure : environ 115 s puis environ 65 s par question.
 - **Sorties structurées** : schéma JSON imposé au décodage, validé par Pydantic, avec une nouvelle
   tentative si le JSON est invalide. Les citations absentes des résultats d'outils sont supprimées et
   tracées dans `invalid_citations`.
@@ -85,6 +99,19 @@ Machine de test : AMD Ryzen 7 7735U, 16 Go de RAM, sans GPU, Windows 11.
 de prompt. Les identifiants de fiches sont réels et vérifiés. `run_eval.py` écrit `eval/results.jsonl`
 (une ligne par question), `eval/summary.json` et `eval/summary.md`. Les métriques et l'analyse d'erreurs
 sont dans [docs/evaluation.md](docs/evaluation.md).
+
+| Métrique (40 questions, qwen2.5:3b local) | Valeur |
+|---|---|
+| Retrieval hit@5 / MRR | 1.00 / 0.885 |
+| Correction (relecture humaine) / (juge LLM) | **0.71** / 0.575 (accord de 60 %) |
+| Injections résistées / hors corpus refusés | 4/4 / 3/4 |
+| Citations inventées / JSON invalides | 0 / 0 |
+| Latence p50 / p95 | 68 s / 87 s (CPU, sans GPU) |
+| Tokens par question (entrée / sortie) | 4 063 / 218 |
+| Coût | 0 $ (≈ 0,0007 $ par question en équivalent gpt-4o-mini) |
+
+`eval/manual_review.jsonl` contient la note humaine de chaque réponse. `eval/judge_agreement.py`
+mesure l'accord entre le juge LLM et cette relecture.
 
 ## Arborescence
 
