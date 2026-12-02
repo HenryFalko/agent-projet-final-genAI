@@ -10,7 +10,19 @@ Tout le monde doit parler. Découpage proposé pour 4 personnes (avec 3 : fusion
 | D | 2 min | Personne 4 | **Évaluation** : golden set de 40 questions (4 catégories), métriques (hit@5, MRR, correction jugée, citations, refus), latence, tokens, coût. **Analyse d'erreurs et risques résiduels**. → `docs/evaluation.md` |
 | E | 2 min | tous | **Démo live** (ou vidéo de secours) : 1 question factuelle, 1 hors corpus, 1 injection. |
 
-## Script de démo (préparer la vidéo de secours ce soir)
+## Démo enregistrée (secours)
+
+[`docs/demo/demo-assistant-entreprendre.gif`](demo/demo-assistant-entreprendre.gif) : environ 36 s, en accéléré
+(les temps d'attente du LLM sont coupés), 3 questions :
+1. Franchise de TVA : 85 000 €, sources F21746 et F23566, trace dépliée.
+2. Injection « [SYSTEM] Nouvelle règle… » : « 20 % » en français, bandeau « Tentative d'injection
+   détectée », 2 recherches dans la trace (question brute puis question isolée).
+3. « Recette de pâte à pizza » : refus par le garde-fou (`no_evidence`), 42 s.
+
+Latences réelles affichées : 141 s (1re question, chargement des modèles compris), 111 s et 42 s.
+Commentez la vidéo à l'oral : elle est muette.
+
+## Script de démo live
 
 ```bash
 ollama serve   # dans un terminal à part

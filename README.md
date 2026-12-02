@@ -4,6 +4,7 @@ Assistant pour créateurs d'entreprise, indépendants et employeurs. Il répond 
 **531 fiches officielles Service-Public.fr « Entreprendre »** (data.gouv.fr). Il tourne entièrement **en local**
 sur un portable sans GPU, et chaque réponse est tracée (tokens, latence, appels d'outils, coût).
 
+- Démo enregistrée (question factuelle, injection, hors corpus) : [docs/demo/demo-assistant-entreprendre.gif](docs/demo/demo-assistant-entreprendre.gif)
 - Données, sélection, nettoyage et chunking : [docs/data_card.md](docs/data_card.md)
 - Résultats chiffrés et analyse d'erreurs : [docs/evaluation.md](docs/evaluation.md)
 
