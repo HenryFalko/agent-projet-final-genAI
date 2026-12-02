@@ -38,11 +38,27 @@ def parse_themes(theme: str | None) -> list[str]:
     return sorted({t.strip() for t in (theme or "").split(",") if t.strip()})
 
 
+def download_raw() -> None:
+    """Télécharge le parquet DINUM (≈ 200 Mo) dans data/raw/ s'il est absent."""
+    import httpx
+    from tqdm import tqdm
+
+    C.RAW_PARQUET.parent.mkdir(parents=True, exist_ok=True)
+    tmp = C.RAW_PARQUET.with_suffix(".part")
+    print(f"Téléchargement du corpus depuis Hugging Face -> {C.RAW_PARQUET}")
+    with httpx.stream("GET", C.RAW_URL, follow_redirects=True, timeout=120) as r:
+        r.raise_for_status()
+        total = int(r.headers.get("content-length", 0))
+        with tmp.open("wb") as f, tqdm(total=total, unit="B", unit_scale=True) as bar:
+            for chunk in r.iter_bytes(1 << 20):
+                f.write(chunk)
+                bar.update(len(chunk))
+    tmp.replace(C.RAW_PARQUET)
+
+
 def load_raw() -> pd.DataFrame:
     if not C.RAW_PARQUET.exists():
-        raise SystemExit(
-            f"Fichier absent : {C.RAW_PARQUET}\nTéléchargez-le :\n  curl -L -o {C.RAW_PARQUET} {C.RAW_URL}"
-        )
+        download_raw()
     cols = ["doc_id", "chunk_index", "audience", "theme", "title", "surtitle", "url",
             "introduction", "context", "text"]
     return pd.read_parquet(C.RAW_PARQUET, columns=cols)

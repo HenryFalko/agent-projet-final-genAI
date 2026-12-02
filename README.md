@@ -8,29 +8,120 @@ sur un portable sans GPU, et chaque réponse est tracée (tokens, latence, appel
 - Données, sélection, nettoyage et chunking : [docs/data_card.md](docs/data_card.md)
 - Résultats chiffrés et analyse d'erreurs : [docs/evaluation.md](docs/evaluation.md)
 
-## Démarrage rapide
+## Installation pas à pas
 
-```bash
-# 1. Dépendances (uv télécharge Python 3.11 si besoin)
-uv sync
-# 2. LLM local
-ollama pull qwen2.5:3b          # puis laisser `ollama serve` tourner
-# 3. Données (199 Mo)
-curl -L -o data/raw/service_public_part_0.parquet https://huggingface.co/datasets/AgentPublic/service-public/resolve/main/data/service-public-latest/service_public_part_0.parquet
-# 4. Corpus + index
-uv run python -m entreprendre_rag.ingest            # -> data/processed/{docs,chunks}.parquet
-uv run python -m entreprendre_rag.retrieval --build  # -> data/index/{bm25/, dense.npy}
-# 5. Une question
-uv run python -m entreprendre_rag.agent "Quel est le seuil de la franchise en base de TVA ?"
-# 6. Évaluation complète
-uv run python eval/run_eval.py --questions eval/golden.jsonl --out eval/
-uv run python eval/retrieval_ablation.py --questions eval/golden.jsonl --out eval/
-# 7. (bonus) interface
-uv run --extra ui streamlit run app.py
+Testé sur Windows 11 (PowerShell). Les mêmes commandes marchent sur macOS et Linux.
+Compter **environ 1 h la première fois**, surtout pour le calcul des embeddings sur CPU.
+Il faut environ 5 Go de disque et 8 Go de RAM minimum (16 Go conseillés). Aucun GPU n'est nécessaire.
+
+### 0. Prérequis (une seule fois)
+
+| Outil | Installation | Vérifier |
+|---|---|---|
+| **git** | https://git-scm.com/downloads | `git --version` |
+| **uv** (gère Python et les dépendances) | Windows : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"` · macOS/Linux : `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `uv --version` |
+| **Ollama** (fait tourner le LLM en local) | https://ollama.com/download | `ollama --version` |
+
+Inutile d'installer Python vous-même : `uv` télécharge Python 3.11 automatiquement.
+Après avoir installé uv, **fermez puis rouvrez le terminal** pour qu'il soit trouvé.
+
+### 1. Récupérer le projet et les dépendances (≈ 3 min)
+
+```powershell
+git clone https://github.com/HenryFalko/agent-projet-final-genAI.git
+cd agent-projet-final-genAI
+uv sync --extra ui
 ```
 
-Optionnel : copier `.env.example` en `.env` pour utiliser une API compatible OpenAI
-(`LLM_PROVIDER=openai`, ou `--provider openai` dans `run_eval.py`). Le fichier `.env` n'est jamais commité.
+### 2. Lancer Ollama et télécharger le modèle (≈ 2 min, 1,9 Go)
+
+Dans un **terminal à part, à laisser ouvert** :
+```powershell
+ollama serve
+```
+> Sous Windows et macOS, Ollama tourne souvent déjà en arrière-plan (icône dans la barre des tâches).
+> Si `ollama serve` affiche « address already in use », c'est qu'il tourne déjà : c'est bon.
+
+Puis, dans le terminal du projet :
+```powershell
+ollama pull qwen2.5:3b
+```
+
+### 3. Construire le corpus (≈ 2 min)
+
+```powershell
+uv run python -m entreprendre_rag.ingest
+```
+Cette commande télécharge automatiquement le jeu de données (≈ 200 Mo, depuis Hugging Face) dans
+`data/raw/`, puis le nettoie et le découpe. Résultat attendu : `selected_docs: 531` et `chunks: 9993`.
+
+### 4. Construire l'index (≈ 15 à 45 min sur CPU)
+
+```powershell
+uv run python -m entreprendre_rag.retrieval --build
+```
+Au premier lancement, les modèles d'embedding et de reranking (≈ 1 Go) sont téléchargés.
+L'encodage des 9 993 chunks est l'étape la plus longue : **branchez le portable sur secteur et passez
+Windows en mode « Performances optimales »**, sinon le temps peut doubler.
+Résultat : `data/index/bm25/` et `data/index/dense.npy`.
+
+### 5. Vérifier que tout est prêt
+
+```powershell
+uv run python -m entreprendre_rag.check
+```
+Chaque ligne doit afficher `[OK]`. Sinon, la commande indique quoi faire.
+
+### 6. Utiliser l'assistant
+
+Interface web (démo) : elle s'ouvre sur http://localhost:8501.
+```powershell
+uv run --extra ui streamlit run app.py
+```
+En ligne de commande, la réponse s'affiche avec sa trace complète en JSON :
+```powershell
+uv run python -m entreprendre_rag.agent "Quel est le seuil de la franchise en base de TVA ?"
+```
+Comptez **environ 1 minute par question** sur CPU. La toute première est plus lente (chargement des modèles).
+
+### 7. Évaluation
+
+```powershell
+# Test rapide sur 3 questions (≈ 4 min)
+uv run python eval/run_eval.py --questions eval/golden.jsonl --out eval/test --ids q001,q035,q040
+# Évaluation complète des 40 questions (≈ 1 h sur CPU) -> eval/results.jsonl, eval/summary.md
+uv run python eval/run_eval.py --questions eval/golden.jsonl --out eval/
+# Comparaison des modes de recherche, sans LLM (≈ 2 min)
+uv run python eval/retrieval_ablation.py --questions eval/golden.jsonl --out eval/
+# Accord juge LLM / relecture humaine
+uv run python eval/judge_agreement.py
+```
+⚠️ L'évaluation complète **écrase** `eval/results.jsonl` et `eval/summary.*` (les résultats de référence
+commités). Pour comparer, utilisez un autre dossier `--out eval/mon_essai/`.
+
+### Option : utiliser une API au lieu du modèle local
+
+```powershell
+copy .env.example .env      # macOS/Linux : cp .env.example .env
+```
+Remplissez `OPENAI_API_KEY` dans `.env`. Toute API compatible OpenAI fonctionne (OpenAI, Mistral,
+Albert…) via `OPENAI_BASE_URL`. Ensuite :
+```powershell
+uv run python eval/run_eval.py --questions eval/golden.jsonl --out eval/api/ --provider openai
+```
+Le fichier `.env` est ignoré par git : **ne jamais commiter de clé**.
+
+### Problèmes fréquents
+
+| Symptôme | Solution |
+|---|---|
+| `uv` n'est pas reconnu | Fermez et rouvrez le terminal après l'installation de uv |
+| `ConnectError` / `Connection refused` sur le port 11434 | Ollama ne tourne pas : lancez `ollama serve` |
+| `model "qwen2.5:3b" not found` | `ollama pull qwen2.5:3b` |
+| `FileNotFoundError ... chunks.parquet` ou `dense.npy` | Étapes 3 et 4 non faites : la commande `check` dit laquelle |
+| Avertissements `HF_TOKEN` ou `symlinks` de Hugging Face | Sans gravité, ignorez-les |
+| Tout est très lent | Normal sur CPU (≈ 1 min par question). Fermez les applications lourdes et branchez le secteur |
+| Le port 8501 est déjà pris | `uv run --extra ui streamlit run app.py --server.port 8502` |
 
 ## Architecture
 
@@ -123,6 +214,7 @@ src/entreprendre_rag/
   retrieval.py   index BM25 + dense, RRF, reranking, filtre par thème
   llm.py         clients Ollama / OpenAI-compatible avec tokens, latence et coût
   agent.py       boucle agentique, outils, sortie JSON validée, trace
+  check.py       diagnostic de l'installation (Ollama, modèle, données, index)
 eval/
   golden.jsonl            40 questions
   run_eval.py             évaluation de bout en bout (+ juge LLM)
