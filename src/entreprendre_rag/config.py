@@ -62,4 +62,11 @@ PRICES_PER_MTOK = {
     "gpt-4.1-nano": (0.10, 0.40),
 }
 
-AGENT_MAX_STEPS = 4
+# Agent : recherche initiale déterministe + jusqu'à 2 tours d'outils décidés par le LLM
+AGENT_MAX_STEPS = 2
+CHUNK_CHARS_IN_PROMPT = 750
+# Garde-fou de pertinence (score du cross-encoder, logit) :
+#  < EVIDENCE_MIN  -> refus sans appel au LLM de génération
+#  < EVIDENCE_WEAK -> avertissement « pertinence faible » donné au LLM
+EVIDENCE_MIN = 0.0
+EVIDENCE_WEAK = 2.0
